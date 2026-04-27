@@ -1,0 +1,117 @@
+import java.sql.*;
+import java.util.*;
+
+public class OnlineQuiz {
+
+    static final String URL = "jdbc:mysql://localhost:3306/quiz_db";
+    static final String USER = "root";
+    static final String PASS = "your_password";
+
+    static Connection conn;
+    static Scanner sc = new Scanner(System.in);
+
+    public static void main(String[] args) {
+        try {
+            conn = DriverManager.getConnection(URL, USER, PASS);
+
+            while (true) {
+                System.out.println("\n--- Online Quiz System ---");
+                System.out.println("1. Register");
+                System.out.println("2. Login & Take Quiz");
+                System.out.println("3. View Scores");
+                System.out.println("4. Exit");
+                System.out.print("Enter choice: ");
+                int ch = sc.nextInt();
+                sc.nextLine();
+
+                switch (ch) {
+                    case 1: register(); break;
+                    case 2: loginAndQuiz(); break;
+                    case 3: viewScores(); break;
+                    case 4: System.exit(0);
+                    default: System.out.println("Invalid!");
+                }
+            }
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    static void register() throws SQLException {
+        System.out.print("Username: ");
+        String user = sc.nextLine();
+        System.out.print("Password: ");
+        String pass = sc.nextLine();
+
+        PreparedStatement ps = conn.prepareStatement(
+            "INSERT INTO users(username, password) VALUES (?, ?)");
+        ps.setString(1, user);
+        ps.setString(2, pass);
+
+        ps.executeUpdate();
+        System.out.println("Registered successfully!");
+    }
+
+    static void loginAndQuiz() throws SQLException {
+        System.out.print("Username: ");
+        String user = sc.nextLine();
+        System.out.print("Password: ");
+        String pass = sc.nextLine();
+
+        PreparedStatement ps = conn.prepareStatement(
+            "SELECT * FROM users WHERE username=? AND password=?");
+        ps.setString(1, user);
+        ps.setString(2, pass);
+
+        ResultSet rs = ps.executeQuery();
+
+        if (rs.next()) {
+            System.out.println("Login successful!\n");
+            startQuiz(user);
+        } else {
+            System.out.println("Invalid login!");
+        }
+    }
+
+    static void startQuiz(String username) throws SQLException {
+        Statement stmt = conn.createStatement();
+        ResultSet rs = stmt.executeQuery("SELECT * FROM questions");
+
+        int score = 0;
+
+        while (rs.next()) {
+            System.out.println("\n" + rs.getString("question"));
+            System.out.println("1. " + rs.getString("option1"));
+            System.out.println("2. " + rs.getString("option2"));
+            System.out.println("3. " + rs.getString("option3"));
+            System.out.println("4. " + rs.getString("option4"));
+
+            System.out.print("Answer: ");
+            int ans = sc.nextInt();
+
+            if (ans == rs.getInt("correct_option")) {
+                score++;
+            }
+        }
+
+        System.out.println("Your Score: " + score);
+
+        PreparedStatement ps = conn.prepareStatement(
+            "INSERT INTO scores(username, score) VALUES (?, ?)");
+        ps.setString(1, username);
+        ps.setInt(2, score);
+        ps.executeUpdate();
+    }
+
+    static void viewScores() throws SQLException {
+        Statement stmt = conn.createStatement();
+        ResultSet rs = stmt.executeQuery("SELECT * FROM scores");
+
+        System.out.println("\n--- Scores ---");
+        while (rs.next()) {
+            System.out.println(
+                rs.getString("username") + " : " + rs.getInt("score"));
+        }
+    }
+}
